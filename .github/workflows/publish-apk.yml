@@ -1,0 +1,43 @@
+name: publish-apk
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'Direct URL of the APK to publish'
+        required: true
+        default: 'https://github.com/bnjozf3-dot/forsa-releases/releases/download/v1.0.18/Forsa-APK61.apk'
+      sha256:
+        description: 'Expected SHA-256 of the APK (optional)'
+        required: false
+        default: 'ead0068769db3d2af5f5a1ec2746427e8720f7322a9c96e9c4283c73920cbdd9'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch APK
+        run: |
+          mkdir -p apk
+          curl -fsSL --retry 3 -o apk/Forsa.apk "${{ inputs.source }}"
+          ls -l apk/Forsa.apk
+          got=$(sha256sum apk/Forsa.apk | cut -d' ' -f1)
+          echo "sha256=$got"
+          if [ -n "${{ inputs.sha256 }}" ] && [ "$got" != "${{ inputs.sha256 }}" ]; then
+            echo "SHA-256 mismatch"; exit 1
+          fi
+      - name: Commit
+        run: |
+          git config user.name "forsa-publisher"
+          git config user.email "forsa-publisher@users.noreply.github.com"
+          git add apk/Forsa.apk
+          if git diff --cached --quiet; then
+            echo "No change"
+          else
+            git commit -m "Publish apk/Forsa.apk"
+            git push
+          fi
